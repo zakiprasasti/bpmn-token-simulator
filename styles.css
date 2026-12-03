@@ -857,3 +857,135 @@ body.sim-mode .djs-context-pad {
   z-index: 200;
   box-shadow: var(--shadow-md);
 }
+
+/* Draw.io Style Inspector */
+.style-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+}
+
+.swatch-btn {
+  height: 26px;
+  border-radius: 5px;
+  border: 2px solid #000;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.swatch-btn:hover {
+  transform: scale(1.06);
+  box-shadow: var(--shadow-sm);
+}
+
+.style-group {
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.check-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.style-row-2 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.style-row-2 select {
+  flex: 1;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 12px;
+  background: #fff;
+}
+
+.unit-input {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 0 7px;
+  background: #fff;
+  width: 78px;
+}
+
+.unit-input input {
+  width: 100%;
+  border: none;
+  outline: none;
+  padding: 5px 2px;
+  font-size: 12px;
+}
+
+.unit-input span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.style-effects {
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+/* Draw.io Text Toolbar */
+.text-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-group {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  overflow: hidden;
+  background: var(--surface-muted);
+}
+
+.fmt-btn {
+  border: none;
+  background: transparent;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+  color: var(--text);
+  min-width: 32px;
+}
+
+.fmt-btn + .fmt-btn {
+  border-left: 1px solid var(--border);
+}
+
+.fmt-btn:hover {
+  background: #e2e8f0;
+}
+
+.fmt-btn.active {
+  background: var(--primary);
+  color: #fff;
+}
+
+/* Make Free Text / TextAnnotation easy to grab, drag & resize */
+.djs-shape .djs-hit {
+  pointer-events: all !important;
+}
+
+.djs-shape:hover .djs-outline {
+  stroke: #94a3b8;
+  stroke-dasharray: 4 3;
+}

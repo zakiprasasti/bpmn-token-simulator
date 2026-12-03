@@ -68,12 +68,12 @@
 
       <!-- File & Canvas Actions -->
       <div class="topbar-right">
+        <button id="btn-add-freetext" class="tool-btn" title="Tambahkan Free Text ke Canvas">T Free Text</button>
         <button id="btn-new" class="tool-btn" title="Diagram Baru">Baru</button>
         <button id="btn-sample" class="tool-btn" title="Muat Contoh Diagram Yes/No">Contoh</button>
-        <label class="tool-btn file-label" title="Import File .bpmn">
-          Import
-          <input type="file" id="file-import" accept=".bpmn,.xml" hidden />
-        </label>
+        <button id="btn-open-file" class="tool-btn" title="Buka File .bpmn">Buka File</button>
+        <input type="file" id="file-import" accept=".bpmn,.xml" hidden />
+        <button id="btn-save-file" class="ctrl-btn primary hidden" title="Simpan Perubahan ke File (Cmd+S / Ctrl+S)">💾 Simpan</button>
         <button id="btn-export-xml" class="tool-btn" title="Download File .bpmn">Export .bpmn</button>
         <button id="btn-export-svg" class="tool-btn" title="Download SVG">SVG</button>
       </div>
@@ -125,6 +125,165 @@
                 <span id="el-type" class="el-badge">bpmn:Task</span>
                 <h3 id="el-name" class="el-title">Nama Elemen</h3>
                 <code id="el-id" class="el-id">Activity_1</code>
+              </div>
+            </div>
+
+            <!-- Draw.io Style Section -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h4>Style &amp; Tampilan (Draw.io)</h4>
+                  <p class="hint">Warna fill, garis, gradient, opacity &amp; efek</p>
+                </div>
+                <button type="button" id="btn-reset-style" class="mini-btn" title="Reset ke style default">Reset</button>
+              </div>
+              <div class="card-body">
+                <!-- Quick Swatches -->
+                <div class="style-swatches" id="style-swatches">
+                  <button type="button" class="swatch-btn" data-fill="#ffffff" data-stroke="#000000" style="background:#ffffff;border-color:#000000" title="Putih / Hitam"></button>
+                  <button type="button" class="swatch-btn" data-fill="#f5f5f5" data-stroke="#666666" style="background:#f5f5f5;border-color:#666666" title="Abu-abu"></button>
+                  <button type="button" class="swatch-btn" data-fill="#dae8fc" data-stroke="#6c8ebf" style="background:#dae8fc;border-color:#6c8ebf" title="Biru"></button>
+                  <button type="button" class="swatch-btn" data-fill="#d5e8d4" data-stroke="#82b366" style="background:#d5e8d4;border-color:#82b366" title="Hijau"></button>
+                  <button type="button" class="swatch-btn" data-fill="#ffe6cc" data-stroke="#d79b00" style="background:#ffe6cc;border-color:#d79b00" title="Oranye"></button>
+                  <button type="button" class="swatch-btn" data-fill="#fff2cc" data-stroke="#d6b656" style="background:#fff2cc;border-color:#d6b656" title="Kuning"></button>
+                  <button type="button" class="swatch-btn" data-fill="#f8cecc" data-stroke="#b85450" style="background:#f8cecc;border-color:#b85450" title="Merah"></button>
+                  <button type="button" class="swatch-btn" data-fill="#e1d5e7" data-stroke="#9673a6" style="background:#e1d5e7;border-color:#9673a6" title="Ungu"></button>
+                </div>
+
+                <!-- Fill -->
+                <div class="style-group">
+                  <div class="field row-between">
+                    <label class="check-label"><input type="checkbox" id="st-fill-enabled" checked /> Fill</label>
+                    <input type="color" id="st-fill-color" value="#ffffff" />
+                  </div>
+                  <div class="field row-between">
+                    <label class="check-label"><input type="checkbox" id="st-gradient-enabled" /> Gradient</label>
+                    <div id="st-gradient-wrap" class="color-row hidden">
+                      <input type="color" id="st-gradient-color" value="#dbeafe" />
+                      <select id="st-gradient-dir" style="width:92px;padding:4px 6px;font-size:11.5px;">
+                        <option value="south">Bawah</option>
+                        <option value="east">Kanan</option>
+                        <option value="north">Atas</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Line -->
+                <div class="style-group">
+                  <div class="field row-between">
+                    <label class="check-label"><input type="checkbox" id="st-line-enabled" checked /> Line</label>
+                    <input type="color" id="st-line-color" value="#000000" />
+                  </div>
+                  <div class="style-row-2">
+                    <select id="st-line-style">
+                      <option value="solid">Solid ───</option>
+                      <option value="dashed">Dashed - - -</option>
+                      <option value="dotted">Dotted · · ·</option>
+                    </select>
+                    <div class="unit-input">
+                      <input type="number" id="st-line-width" min="1" max="10" value="2" />
+                      <span>pt</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Opacity -->
+                <div class="field row-between">
+                  <label for="st-opacity">Opacity (<span id="st-opacity-val">100</span>%)</label>
+                  <input type="range" id="st-opacity" min="10" max="100" step="5" value="100" style="width:140px;" />
+                </div>
+
+                <!-- Effects -->
+                <div class="style-effects">
+                  <label class="check-label"><input type="checkbox" id="st-rounded" checked /> Rounded</label>
+                  <label class="check-label"><input type="checkbox" id="st-shadow" /> Shadow</label>
+                  <label class="check-label"><input type="checkbox" id="st-glass" /> Glass</label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Draw.io Text & Font Section -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h4>Text &amp; Font (Draw.io)</h4>
+                  <p class="hint">Font, ukuran, rata teks, posisi &amp; warna teks</p>
+                </div>
+                <button type="button" id="btn-reset-text" class="mini-btn" title="Reset ke font default">Reset</button>
+              </div>
+              <div class="card-body">
+                <div class="field">
+                  <select id="tx-font-family">
+                    <option value="Helvetica, Arial, sans-serif">Helvetica</option>
+                    <option value="Arial, sans-serif">Arial</option>
+                    <option value="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">System Sans</option>
+                    <option value="Georgia, 'Times New Roman', serif">Georgia (Serif)</option>
+                    <option value="'Courier New', monospace">Courier New (Mono)</option>
+                    <option value="Verdana, sans-serif">Verdana</option>
+                  </select>
+                </div>
+
+                <!-- B / I / U & Font Size -->
+                <div class="text-toolbar-row">
+                  <div class="btn-group">
+                    <button type="button" id="tx-bold" class="fmt-btn" title="Bold"><b>B</b></button>
+                    <button type="button" id="tx-italic" class="fmt-btn" title="Italic"><i>I</i></button>
+                    <button type="button" id="tx-underline" class="fmt-btn" title="Underline"><u>U</u></button>
+                  </div>
+                  <div class="unit-input">
+                    <input type="number" id="tx-font-size" min="8" max="42" value="12" />
+                    <span>px</span>
+                  </div>
+                </div>
+
+                <!-- Horizontal & Vertical Align -->
+                <div class="text-toolbar-row">
+                  <div class="btn-group" id="tx-halign-group">
+                    <button type="button" class="fmt-btn" data-halign="left" title="Rata Kiri">⫷</button>
+                    <button type="button" class="fmt-btn active" data-halign="center" title="Rata Tengah">☰</button>
+                    <button type="button" class="fmt-btn" data-halign="right" title="Rata Kanan">⫸</button>
+                  </div>
+                  <div class="btn-group" id="tx-valign-group">
+                    <button type="button" class="fmt-btn" data-valign="top" title="Atas">⤒</button>
+                    <button type="button" class="fmt-btn active" data-valign="middle" title="Tengah">⇕</button>
+                    <button type="button" class="fmt-btn" data-valign="bottom" title="Bawah">⤓</button>
+                  </div>
+                </div>
+
+                <div class="field row-between">
+                  <label for="tx-position">Position</label>
+                  <select id="tx-position" style="width:150px;">
+                    <option value="center">Center</option>
+                    <option value="top">Top</option>
+                    <option value="bottom">Bottom</option>
+                    <option value="left">Left</option>
+                    <option value="right">Right</option>
+                  </select>
+                </div>
+
+                <div class="style-group">
+                  <div class="field row-between">
+                    <label class="check-label"><input type="checkbox" id="tx-bg-enabled" /> Background</label>
+                    <input type="color" id="tx-bg-color" value="#fffbeb" />
+                  </div>
+                  <div class="field row-between">
+                    <label class="check-label"><input type="checkbox" id="tx-color-enabled" checked /> Font Color</label>
+                    <input type="color" id="tx-color" value="#000000" />
+                  </div>
+                  <div class="field row-between">
+                    <label class="check-label"><input type="checkbox" id="tx-shadow" /> Text Shadow</label>
+                    <div class="unit-input">
+                      <input type="number" id="tx-padding" min="0" max="24" value="4" />
+                      <span>pad</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="field row-between">
+                  <label for="tx-opacity">Text Opacity (<span id="tx-opacity-val">100</span>%)</label>
+                  <input type="range" id="tx-opacity" min="10" max="100" step="5" value="100" style="width:130px;" />
+                </div>
               </div>
             </div>
 
