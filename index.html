@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BPMN Token Simulator Studio</title>
+
+  <!-- bpmn-js stylesheets -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bpmn-js@18.3.1/dist/assets/bpmn-js.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bpmn-js@18.3.1/dist/assets/diagram-js.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bpmn-js@18.3.1/dist/assets/bpmn-font/css/bpmn.css" />
+
+  <!-- bpmn-js-token-simulation stylesheet -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bpmn-js-token-simulation@0.35.0/assets/css/bpmn-js-token-simulation.css" />
+
+  <!-- Custom Studio Styles -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header / Toolbar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          <span class="brand-title">BPMN Token Studio</span>
+        </div>
+
+        <div class="mode-switch" role="group" aria-label="Editor Mode">
+          <button id="btn-mode-design" class="mode-btn active" title="Mode Desain BPMN">
+            <span class="icon">✏️</span> Desain
+          </button>
+          <button id="btn-mode-sim" class="mode-btn" title="Jalankan Custom Token Simulation">
+            <span class="icon">▶️</span> Simulasi Custom
+          </button>
+          <button id="btn-mode-native" class="mode-btn" title="Mode Bawaan bpmn-js-token-simulation">
+            <span class="icon">⚡</span> Native Sim
+          </button>
+        </div>
+      </div>
+
+      <!-- Simulation Playback Controls -->
+      <div id="sim-controls" class="sim-controls hidden">
+        <button id="btn-sim-start" class="ctrl-btn primary" title="Mulai / Trigger Start Event">
+          ▶ Start
+        </button>
+        <button id="btn-sim-pause" class="ctrl-btn" disabled title="Pause / Resume">
+          ⏸ Pause
+        </button>
+        <button id="btn-sim-step" class="ctrl-btn" disabled title="Lanjutkan 1 Langkah">
+          ⏭ Step
+        </button>
+        <button id="btn-sim-reset" class="ctrl-btn danger" title="Reset Semua Token">
+          ↺ Reset
+        </button>
+        <div class="token-badge" title="Token Aktif">
+          <span class="token-badge-dot"></span>
+          <span id="active-token-count">0</span> Token
+        </div>
+      </div>
+
+      <!-- File & Canvas Actions -->
+      <div class="topbar-right">
+        <button id="btn-new" class="tool-btn" title="Diagram Baru">Baru</button>
+        <button id="btn-sample" class="tool-btn" title="Muat Contoh Diagram Yes/No">Contoh</button>
+        <label class="tool-btn file-label" title="Import File .bpmn">
+          Import
+          <input type="file" id="file-import" accept=".bpmn,.xml" hidden />
+        </label>
+        <button id="btn-export-xml" class="tool-btn" title="Download File .bpmn">Export .bpmn</button>
+        <button id="btn-export-svg" class="tool-btn" title="Download SVG">SVG</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- BPMN Canvas -->
+      <section class="canvas-wrap">
+        <div id="canvas"></div>
+
+        <!-- Floating Canvas Hint -->
+        <div id="canvas-hint" class="canvas-hint">
+          Klik elemen apa saja untuk mengatur <strong>Pilihan Yes/No &amp; Animasi</strong> di panel kanan.
+        </div>
+
+        <!-- Zoom Controls -->
+        <div class="zoom-controls">
+          <button id="btn-zoom-in" title="Zoom In">+</button>
+          <button id="btn-zoom-fit" title="Fit to Screen">⊡</button>
+          <button id="btn-zoom-out" title="Zoom Out">−</button>
+        </div>
+      </section>
+
+      <!-- Right Inspector Panel -->
+      <aside class="inspector">
+        <div class="inspector-tabs">
+          <button class="tab-btn active" data-tab="tab-element">Elemen</button>
+          <button class="tab-btn" data-tab="tab-animation">Animasi</button>
+          <button class="tab-btn" data-tab="tab-log">Log <span id="log-count" class="pill">0</span></button>
+        </div>
+
+        <!-- Tab 1: Element Config (Yes/No & Per-element Animation) -->
+        <div id="tab-element" class="tab-panel active">
+          <div id="no-selection" class="empty-state">
+            <div class="empty-icon">🎯</div>
+            <h3>Belum Ada Elemen Dipilih</h3>
+            <p>Klik elemen pada diagram BPMN (Task, Gateway, Event, dll) untuk mengatur:</p>
+            <ul>
+              <li>Pilihan interaktif <strong>Yes / No</strong> atau custom</li>
+              <li>Mapping cabang ke Sequence Flow tujuan</li>
+              <li>Override animasi khusus elemen ini</li>
+            </ul>
+          </div>
+
+          <div id="element-config" class="config-form hidden">
+            <div class="element-header">
+              <div>
+                <span id="el-type" class="el-badge">bpmn:Task</span>
+                <h3 id="el-name" class="el-title">Nama Elemen</h3>
+                <code id="el-id" class="el-id">Activity_1</code>
+              </div>
+            </div>
+
+            <!-- Interactive Decision Section -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h4>Pilihan Interaktif (Yes / No / Custom)</h4>
+                  <p class="hint">Tampilkan tombol pilihan saat token tiba di elemen ini</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="cfg-decision-enabled" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div id="decision-body" class="card-body hidden">
+                <div class="field">
+                  <label for="cfg-decision-prompt">Pertanyaan / Prompt</label>
+                  <input type="text" id="cfg-decision-prompt" placeholder="Contoh: Apakah pengajuan disetujui?" />
+                </div>
+
+                <div class="field">
+                  <label for="cfg-decision-display">Tampilan Pilihan</label>
+                  <select id="cfg-decision-display">
+                    <option value="overlay">Floating Card di Elemen (Canvas)</option>
+                    <option value="modal">Modal Dialog di Tengah Layar</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label>Template Cepat</label>
+                  <div class="preset-row">
+                    <button type="button" class="preset-btn" data-preset="yesno">Yes / No</button>
+                    <button type="button" class="preset-btn" data-preset="approve">Approve / Reject</button>
+                    <button type="button" class="preset-btn" data-preset="passfail">Pass / Fail / Retry</button>
+                  </div>
+                </div>
+
+                <div class="field">
+                  <div class="field-row-header">
+                    <label>Daftar Pilihan &amp; Arah Flow</label>
+                    <button type="button" id="btn-add-choice" class="mini-btn">+ Tambah Pilihan</button>
+                  </div>
+                  <div id="choices-list" class="choices-list"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Per-Element Animation Override -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h4>Animasi Khusus Elemen Ini</h4>
+                  <p class="hint">Atur jeda, efek masuk, atau warna token saat melewati elemen ini</p>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="cfg-anim-override" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div id="el-anim-body" class="card-body hidden">
+                <div class="field">
+                  <label for="cfg-el-dwell">Jeda di Elemen (ms): <span id="cfg-el-dwell-val">400</span>ms</label>
+                  <input type="range" id="cfg-el-dwell" min="0" max="3000" step="100" value="400" />
+                </div>
+
+                <div class="field">
+                  <label for="cfg-el-effect">Efek Saat Token Masuk</label>
+                  <select id="cfg-el-effect">
+                    <option value="pulse">Pulse (Denyut)</option>
+                    <option value="glow">Glow Highlight</option>
+                    <option value="bounce">Scale Bounce</option>
+                    <option value="none">Tanpa Efek</option>
+                  </select>
+                </div>
+
+                <div class="field">
+                  <label for="cfg-el-token-color">Warna Token Khusus</label>
+                  <div class="color-row">
+                    <input type="color" id="cfg-el-token-color" value="#3b82f6" />
+                    <button type="button" id="btn-reset-el-color" class="mini-btn">Ikuti Global</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Global Animation Settings -->
+        <div id="tab-animation" class="tab-panel">
+          <div class="card">
+            <div class="card-header">
+              <h4>Kecepatan &amp; Kurva Gerakan</h4>
+            </div>
+            <div class="card-body">
+              <div class="field">
+                <label for="anim-speed">Kecepatan Simulasi: <strong id="anim-speed-val">1.0x</strong></label>
+                <input type="range" id="anim-speed" min="0.2" max="4.0" step="0.1" value="1.0" />
+                <div class="preset-row">
+                  <button type="button" class="speed-preset" data-speed="0.5">0.5x</button>
+                  <button type="button" class="speed-preset" data-speed="1">1.0x</button>
+                  <button type="button" class="speed-preset" data-speed="2">2.0x</button>
+                  <button type="button" class="speed-preset" data-speed="3">3.0x</button>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="anim-easing">Easing Animasi Token</label>
+                <select id="anim-easing">
+                  <option value="easeInOutCubic">Smooth (Ease In-Out)</option>
+                  <option value="linear">Linear (Konstan)</option>
+                  <option value="easeOutCubic">Fast Start, Smooth Stop</option>
+                  <option value="easeOutBack">Elastic / Overshoot</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="anim-dwell">Jeda Default di Elemen: <strong id="anim-dwell-val">350</strong>ms</label>
+                <input type="range" id="anim-dwell" min="0" max="2000" step="50" value="350" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h4>Tampilan Token &amp; Jalur</h4>
+            </div>
+            <div class="card-body">
+              <div class="field">
+                <label for="anim-token-shape">Bentuk Token</label>
+                <select id="anim-token-shape">
+                  <option value="circle">Lingkaran Klasik</option>
+                  <option value="ring">Ring Berdenyut</option>
+                  <option value="diamond">Diamond</option>
+                  <option value="pill">Badge Angka</option>
+                </select>
+              </div>
+
+              <div class="field">
+                <label for="anim-token-size">Ukuran Token: <strong id="anim-token-size-val">18</strong>px</label>
+                <input type="range" id="anim-token-size" min="10" max="32" step="1" value="18" />
+              </div>
+
+              <div class="field row-between">
+                <label for="anim-token-color">Warna Token Utama</label>
+                <input type="color" id="anim-token-color" value="#2563eb" />
+              </div>
+
+              <div class="field row-between">
+                <label for="anim-flow-color">Warna Highlight Flow</label>
+                <input type="color" id="anim-flow-color" value="#10b981" />
+              </div>
+
+              <div class="field row-between">
+                <label for="anim-glow">Efek Glow pada Token</label>
+                <label class="switch">
+                  <input type="checkbox" id="anim-glow" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="field row-between">
+                <label for="anim-trail">Jejak Partikel (Trail)</label>
+                <label class="switch">
+                  <input type="checkbox" id="anim-trail" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+
+              <div class="field row-between">
+                <label for="anim-highlight-visited">Tandai Elemen Terlewati</label>
+                <label class="switch">
+                  <input type="checkbox" id="anim-highlight-visited" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Execution Log -->
+        <div id="tab-log" class="tab-panel">
+          <div class="log-header">
+            <span>Riwayat Eksekusi Token</span>
+            <button id="btn-clear-log" class="mini-btn">Bersihkan</button>
+          </div>
+          <div id="log-list" class="log-list">
+            <div class="empty-log">Belum ada aktivitas simulasi.</div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Center Modal for Decisions (when display = 'modal') -->
+  <div id="decision-modal-backdrop" class="modal-backdrop hidden">
+    <div class="decision-modal">
+      <div class="modal-badge" id="modal-el-label">Elemen</div>
+      <h3 id="modal-prompt">Pilih tindakan</h3>
+      <div id="modal-choices" class="modal-choices"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- bpmn-js & bpmn-js-token-simulation -->
+  <script src="https://cdn.jsdelivr.net/npm/bpmn-js@18.3.1/dist/bpmn-modeler.development.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bpmn-js-token-simulation@0.35.0/dist/bpmn-js-token-simulation.development.js"></script>
+
+  <!-- App Scripts -->
+  <script src="sample-diagram.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
