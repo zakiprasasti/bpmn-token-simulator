@@ -21,6 +21,20 @@
   const canvas = modeler.get('canvas');
   const overlays = modeler.get('overlays');
 
+  // Enable resizing for all BPMN shapes (Tasks, Gateways, Events, etc.)
+  try {
+    const bpmnRules = modeler.get('bpmnRules', false);
+    if (bpmnRules && typeof bpmnRules.addRule === 'function') {
+      bpmnRules.addRule('shape.resize', 1500, function (context) {
+        const shape = context && context.shape;
+        if (!shape || shape.type === 'label' || shape.waypoints) return false;
+        return true;
+      });
+    }
+  } catch (err) {
+    console.warn('Could not enable resize-all rule:', err);
+  }
+
   // --- Application State ---
   let mode = 'design'; // 'design' | 'sim' | 'native'
   let selectedElement = null;
@@ -64,6 +78,9 @@
   const btnSimStep = el('btn-sim-step');
   const btnSimReset = el('btn-sim-reset');
   const activeTokenCount = el('active-token-count');
+  const recBadge = el('rec-badge');
+  const recTimer = el('rec-timer');
+  const btnExportVideo = el('btn-export-video');
 
   // Inspector DOM
   const noSelection = el('no-selection');
@@ -729,6 +746,10 @@
     document.querySelectorAll('.el-start-trigger').forEach((btn) => {
       btn.disabled = isBusy;
     });
+    if (!isBusy && sim.running) {
+      sim.running = false;
+      setTimeout(() => stopRecording(true), 450);
+    }
   }
 
   function addLog(message, type = 'info') {
@@ -789,6 +810,7 @@
 
     try { overlays.remove({ type: 'decision-prompt' }); } catch (_) {}
     modalBackdrop.classList.add('hidden');
+    stopRecording(false);
 
     if (mode === 'sim') {
       renderStartEventTriggers();
@@ -1059,6 +1081,7 @@
     }
     if (mode !== 'sim') setMode('sim');
     sim.running = true;
+    startRecording();
     const token = {
       id: ++sim.tokenCounter,
       elId: element.id,
@@ -1119,6 +1142,7 @@
       }
 
       addLog(`Pilihan <strong>"${choice.label}"</strong> dipilih pada ${getElementLabel(element)}`, 'decision');
+      setRecorderCaption(`${getElementLabel(element)}: ${choice.label}`);
 
       if (choice.targetFlowId === '__STOP__') {
         canvas.removeMarker(element.id, 'sim-element-active');
@@ -1173,6 +1197,203 @@
       });
     }
   }
+
+  // --- Simulation Video Recorder ---
+  const rec = {
+    active: false,
+    mediaRecorder: null,
+    chunks: [],
+    blob: null,
+    mimeType: 'video/webm',
+    canvas: null,
+    ctx: null,
+    rafId: null,
+    timerInterval: null,
+    startTime: 0,
+    caption: '',
+    captionUntil: 0,
+    isDrawing: false
+  };
+
+  function getSupportedMimeType() {
+    if (typeof MediaRecorder === 'undefined') return null;
+    const candidates = [
+      'video/mp4;codecs=avc1',
+      'video/mp4',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ];
+    return candidates.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+  }
+
+  function setRecorderCaption(text) {
+    rec.caption = text;
+    rec.captionUntil = Date.now() + 2000;
+  }
+
+  function startRecording() {
+    if (rec.active) return;
+    const mime = getSupportedMimeType();
+    if (!mime) {
+      showToast('Browser tidak mendukung MediaRecorder untuk merekam video');
+      return;
+    }
+
+    const svgEl = document.querySelector('#canvas .djs-container > svg');
+    if (!svgEl) return;
+
+    const rect = svgEl.getBoundingClientRect();
+    const width = Math.max(800, Math.round(rect.width));
+    const height = Math.max(500, Math.round(rect.height));
+
+    rec.canvas = document.createElement('canvas');
+    rec.canvas.width = width;
+    rec.canvas.height = height;
+    rec.ctx = rec.canvas.getContext('2d');
+    rec.chunks = [];
+    rec.blob = null;
+    rec.mimeType = mime;
+    rec.active = true;
+    rec.startTime = Date.now();
+    rec.caption = '';
+    btnExportVideo.disabled = true;
+
+    const stream = rec.canvas.captureStream(24);
+    rec.mediaRecorder = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2500000 });
+    rec.mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) rec.chunks.push(e.data);
+    };
+    rec.mediaRecorder.onstop = () => {
+      if (rec.chunks.length > 0) {
+        rec.blob = new Blob(rec.chunks, { type: rec.mimeType });
+        btnExportVideo.disabled = false;
+      }
+    };
+    rec.mediaRecorder.start(200);
+
+    recBadge.classList.remove('hidden');
+    recTimer.textContent = 'REC 00:00';
+    rec.timerInterval = setInterval(() => {
+      const sec = Math.floor((Date.now() - rec.startTime) / 1000);
+      const mm = String(Math.floor(sec / 60)).padStart(2, '0');
+      const ss = String(sec % 60).padStart(2, '0');
+      recTimer.textContent = `REC ${mm}:${ss}`;
+    }, 500);
+
+    const drawFrame = () => {
+      if (!rec.active) return;
+      rec.rafId = requestAnimationFrame(drawFrame);
+      if (rec.isDrawing) return;
+
+      rec.isDrawing = true;
+      const cloned = svgEl.cloneNode(true);
+      cloned.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      cloned.setAttribute('width', String(width));
+      cloned.setAttribute('height', String(height));
+
+      const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      style.textContent = `
+        text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        .djs-hit, .djs-outline { display: none !important; }
+        .sim-element-active .djs-visual > :nth-child(1) { stroke: ${animSettings.tokenColor} !important; stroke-width: 3px !important; }
+        .sim-element-visited .djs-visual > :nth-child(1) { stroke: ${animSettings.flowColor} !important; stroke-width: 2.5px !important; }
+        .sim-flow-active .djs-visual > path { stroke: ${animSettings.flowColor} !important; stroke-width: 3.5px !important; }
+        .custom-sim-trail { opacity: 0.45; }
+      `;
+      cloned.insertBefore(style, cloned.firstChild);
+
+      const svgStr = new XMLSerializer().serializeToString(cloned);
+      const url = URL.createObjectURL(new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' }));
+      const img = new Image();
+      img.onload = () => {
+        const ctx = rec.ctx;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+
+        // Subtle dot grid
+        ctx.fillStyle = '#e2e8f0';
+        for (let gx = 10; gx < width; gx += 20) {
+          for (let gy = 10; gy < height; gy += 20) {
+            ctx.fillRect(gx, gy, 1.5, 1.5);
+          }
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+
+        if (rec.caption && Date.now() < rec.captionUntil) {
+          ctx.save();
+          ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          const padX = 16;
+          const textW = ctx.measureText(rec.caption).width;
+          const boxW = textW + padX * 2;
+          const boxX = (width - boxW) / 2;
+          const boxY = height - 48;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.beginPath();
+          ctx.roundRect(boxX, boxY, boxW, 30, 15);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(rec.caption, width / 2, boxY + 15);
+          ctx.restore();
+        }
+
+        URL.revokeObjectURL(url);
+        rec.isDrawing = false;
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        rec.isDrawing = false;
+      };
+      img.src = url;
+    };
+
+    rec.rafId = requestAnimationFrame(drawFrame);
+  }
+
+  function stopRecording(keepResult) {
+    if (!rec.active) return;
+    rec.active = false;
+    if (rec.rafId) cancelAnimationFrame(rec.rafId);
+    if (rec.timerInterval) clearInterval(rec.timerInterval);
+    recBadge.classList.add('hidden');
+
+    if (rec.mediaRecorder && rec.mediaRecorder.state !== 'inactive') {
+      if (!keepResult) {
+        rec.mediaRecorder.onstop = () => {
+          rec.chunks = [];
+          rec.blob = null;
+          btnExportVideo.disabled = true;
+        };
+      } else {
+        const prevOnStop = rec.mediaRecorder.onstop;
+        rec.mediaRecorder.onstop = () => {
+          if (prevOnStop) prevOnStop();
+          if (rec.blob) {
+            showToast('Rekaman animasi selesai! Klik "⬇ Export Video" untuk mengunduh.');
+          }
+        };
+      }
+      rec.mediaRecorder.stop();
+    }
+  }
+
+  btnExportVideo.addEventListener('click', () => {
+    if (!rec.blob) {
+      showToast('Belum ada rekaman animasi. Jalankan simulasi terlebih dahulu.');
+      return;
+    }
+    const ext = rec.mimeType.includes('mp4') ? 'mp4' : 'webm';
+    const url = URL.createObjectURL(rec.blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bpmn-simulation-${Date.now()}.${ext}`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`Video .${ext} berhasil diunduh!`);
+  });
 
   // --- Boot ---
   loadSavedSettings();
